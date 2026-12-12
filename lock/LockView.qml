@@ -19,6 +19,9 @@ Item {
   property string backgroundPath: ""
   property string videoPosterPath: ""
   property int backgroundVersion: 0
+  property string backgroundVersionPrefix: "v"
+  // The size Omarchy's lock service keeps the wallpaper decoded at (Omarchy 4.6).
+  property size wallpaperDecodeSize: Qt.size(0, 0)
   property bool fingerprintConfigured: false
   property bool fingerprintUnavailable: false
   property bool authenticatingPassword: false
@@ -318,11 +321,14 @@ Item {
       anchors.fill: parent
       path: root.loadBackground ? (root.video ? root.videoPosterPath : root.backgroundPath) : ""
       version: root.backgroundVersion
-      // Decode only once sized, at the lock's own size, which is what the
-      // lock service keeps decoded ahead of the lock.
+      versionPrefix: root.backgroundVersionPrefix
+      // Decode at the size the lock service keeps decoded ahead of the lock,
+      // or, without one, once sized at the lock's own size.
       cached: true
       constrainDecode: true
-      decodeSize: Qt.size(width, height)
+      decodeSize: root.wallpaperDecodeSize.width > 0 && root.wallpaperDecodeSize.height > 0
+        ? root.wallpaperDecodeSize
+        : Qt.size(width, height)
 
       // Blurred while signing in, and drawn a little larger so the blur's
       // soft rim stays off the screen.
