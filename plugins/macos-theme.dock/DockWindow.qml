@@ -346,9 +346,23 @@ PanelWindow {
     }
   }
 
-  ScreenMoveRemap {
+  // Omarchy 4.6 dropped ScreenMoveRemap. Same guard inline: when the window
+  // moves to another screen, unmap it for one turn so it maps afresh there.
+  QtObject {
     id: remapGuard
-    window: window
+    property bool remapping: false
+    property string lastScreen: ""
+  }
+  onScreenChanged: {
+    var name = window.screen ? window.screen.name : ""
+    if (!name || name === remapGuard.lastScreen) return
+    var moved = remapGuard.lastScreen !== ""
+    remapGuard.lastScreen = name
+    if (!moved) return
+    Qt.callLater(function() {
+      remapGuard.remapping = true
+      Qt.callLater(function() { remapGuard.remapping = false })
+    })
   }
 
   HyprlandFocusGrab {
@@ -687,15 +701,48 @@ PanelWindow {
     layer.smooth: true
   }
 
-  component RoundedIcon: Image {
-    layer.enabled: true
-    layer.textureSize: Qt.size(window.roomIcon * 2, window.roomIcon * 2)
-    layer.smooth: true
-    layer.effect: MultiEffect {
-      maskEnabled: true
-      maskSource: iconMask
-      maskThresholdMin: 0.5
-      maskSpreadAtMin: 1
+  // The icon is masked at a large size (twice the room a magnified icon has)
+  // inside a cached layer, and that layer is scaled down to the icon's size.
+  // Masking at the small size left aliased corners at rest and a blurry
+  // upscale while magnified. `mipmap` is kept so callers can still set it.
+  component RoundedIcon: Item {
+    id: rounded
+    property alias source: roundedImage.source
+    property alias sourceSize: roundedImage.sourceSize
+    property alias fillMode: roundedImage.fillMode
+    property alias asynchronous: roundedImage.asynchronous
+    property alias status: roundedImage.status
+    property bool mipmap: true
+    readonly property real big: window.roomIcon * 2
+
+    Item {
+      width: rounded.big
+      height: rounded.big
+      layer.enabled: true
+      layer.smooth: true
+      // Exactly twice the resting size: a clean 2:1 shrink keeps detail sharp
+      // and smooths the mask's edge (mipmaps blurred it), and a magnified icon
+      // (up to 2x) still never upscales.
+      layer.textureSize: Qt.size(rounded.width * 2, rounded.height * 2)
+      transform: Scale {
+        xScale: rounded.width / rounded.big
+        yScale: rounded.height / rounded.big
+      }
+
+      Image {
+        id: roundedImage
+        anchors.fill: parent
+        smooth: true
+        mipmap: true
+        layer.enabled: true
+        layer.smooth: true
+        layer.effect: MultiEffect {
+          maskEnabled: true
+          maskSource: iconMask
+          maskThresholdMin: 0.5
+          maskSpreadAtMin: 1
+        }
+      }
     }
   }
 
