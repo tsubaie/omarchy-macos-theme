@@ -118,6 +118,7 @@ ROWS_LINE="@import url(\"file://$HOME/.local/state/omarchy/current/theme/gtk.css
 OSD_ID="macos-theme.osd"
 HUD_ID="macos-theme.dictation-hud"
 DOCK_ID="macos-theme.dock"
+DOCK_HELPER="$HOME/.local/bin/omarchy-macos-dock-helper"
 MENUBAR_IDS="macos-theme.menubar macos-theme.app-name macos-theme.control-center macos-theme.logo-menu"
 # The logo menu's logos, as its LogoModel.js names them: never Apple's.
 LOGOS="omarchy arch command circle hexagon terminal"
@@ -779,7 +780,28 @@ remove_osd() {
   rm -rf "${PLUGINS_DIR:?}/$OSD_ID"
   say "Removed the volume capsule and restored Omarchy's own"
 }
+unlink_dock_helper() {
+  if [[ $(readlink "$DOCK_HELPER") == "$PLUGINS_DIR/$DOCK_ID/dock-helper" ]]; then
+    rm -f "$DOCK_HELPER"
+  fi
+}
+
+install_dock_helper() {
+  local target="$REPO/dock-helper/target" dest="$PLUGINS_DIR/$DOCK_ID/dock-helper"
+  unlink_dock_helper
+  if [[ ! -e $DOCK_HELPER && ! -L $DOCK_HELPER ]] && command -v cargo >/dev/null &&
+      cargo build --quiet --release --manifest-path "$REPO/dock-helper/Cargo.toml" --target-dir "$target" &&
+      mkdir -p "$HOME/.local/bin" &&
+      install -m755 "$target/release/dock-helper" "$dest" &&
+      ln -s "$dest" "$DOCK_HELPER"; then
+    say "Installed dock-helper for Downloads and Trash"
+  else
+    say "Using shell checks for Downloads and Trash (optional dock-helper unavailable)"
+  fi
+}
+
 remove_dock() {
+  unlink_dock_helper
   omarchy plugin disable "$DOCK_ID" >/dev/null 2>&1 || true
   give_back omarchy.dock
   rm -rf "${PLUGINS_DIR:?}/$DOCK_ID"
@@ -938,6 +960,13 @@ restore_original() {
 doctor() {
   command -v qs >/dev/null || { echo "Needs Quickshell's qs command" >&2; exit 1; }
   local dir ours=() log problems
+  if installed dock; then
+    if [[ -x $DOCK_HELPER ]] && pgrep -u "$UID" -fx "$DOCK_HELPER" >/dev/null; then
+      say "Dock uses dock-helper for Downloads and Trash"
+    else
+      say "Dock uses shell checks for Downloads and Trash (dock-helper not running)"
+    fi
+  fi
   for dir in "$PLUGINS_DIR"/macos-theme.* $(wide_menus) $(workspaces_clones) $(macos_locks) $(macos_notifications); do
     [[ -d $dir ]] && ours+=("$(basename "$dir" | sed 's/\./\\./g')")
   done
@@ -1182,12 +1211,14 @@ install_plugin() {
   rm -rf "${PLUGINS_DIR:?}/$1"
   # Called as a condition, so set -e is off here: each step checks itself.
   mkdir -p "$PLUGINS_DIR" && cp -r "$REPO/plugins/$1" "$PLUGINS_DIR/$1" || { failed+=("$1"); return 1; }
+  if [[ $1 == "$DOCK_ID" ]]; then install_dock_helper; fi
   # The shell only knows plugins it has scanned, and the rescan finishes in the
   # background, so retry the enable for a few seconds.
   omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
   local tries=0
   until omarchy plugin enable "$1" >/dev/null 2>&1; do
     if (( ++tries >= 20 )); then
+      if [[ $1 == "$DOCK_ID" ]]; then unlink_dock_helper; fi
       rm -rf "${PLUGINS_DIR:?}/$1"
       omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
       failed+=("$1")

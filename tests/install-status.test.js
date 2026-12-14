@@ -51,14 +51,17 @@ fs.writeFileSync(path.join(bin, "hyprctl"), '#!/bin/sh\n[ "$1" = workspaces ] &&
 
 const env = { ...process.env, DBUS_SESSION_BUS_ADDRESS: "", HYPRLAND_INSTANCE_SIGNATURE: "", XDG_RUNTIME_DIR: home, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), PATH: `${bin}:${process.env.PATH}`, THEME: "Tokyo Night", USER: "me" }
 const run = (...args) => spawnSync("bash", [script, ...args], { env, encoding: "utf8" })
-const status = () => JSON.parse(execFileSync("bash", [script, "--status", "--json"], { env, encoding: "utf8" }))
+const status = () => JSON.parse(execFileSync("bash", [script, "--status", "--json"], { env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }))
 const pieces = ["theme", "rows", "icons", "wide-menu", "dock", "switcher", "osd", "dictation-hud", "menubar", "bar-icons", "lock", "widgets", "notifications"]
 
 try {
   // stdout says what was done; stderr is for warnings only, which Studio shows
   // as such: a plain install has none, the HUD's Voxtype tip is one, and it
   // comes once, not again on every reinstall.
+  // Simulate a failed optional build even when the host has Cargo.
+  fs.writeFileSync(path.join(bin, "cargo"), "#!/bin/sh\nexit 1\n", { mode: 0o755 })
   const plain = run("--add", "dock")
+  assert.match(plain.stdout, /shell checks for Downloads/)
   assert.strictEqual(plain.status, 0, plain.stderr)
   assert.strictEqual(plain.stderr, "")
   const hud = run("--add", "dictation-hud")
@@ -70,6 +73,7 @@ try {
   // noise every shell logs or other plugins' problems; nothing logged is a pass.
   const doctor = run("--doctor")
   assert.strictEqual(doctor.status, 1)
+  assert.match(doctor.stdout, /shell checks for Downloads/)
   assert.match(doctor.stderr, /macos-theme\.dock\/Dock\.qml\[11:1\]: Binding loop/)
   assert.match(doctor.stderr, /TypeError/)
   assert.doesNotMatch(doctor.stderr, /Handler was registered|incubation|someone\.else/)

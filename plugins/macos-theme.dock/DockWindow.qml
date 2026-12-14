@@ -500,30 +500,31 @@ PanelWindow {
     }
   }
 
-  // Whether the Trash has anything in it, checked every few seconds while the
-  // dock shows, so its icon can show the paper inside.
-  property bool trashFull: false
+  // The shell checks also take over if the shared helper exits.
+  readonly property bool useHelper: !!dock && dock.files.ready
+  readonly property bool trashFull: useHelper ? dock.files.trash : fallbackTrash
+  readonly property bool downloadsFull: useHelper ? dock.files.downloads : fallbackDownloads
+  property bool fallbackTrash: false
+  property bool fallbackDownloads: false
 
   Process {
     id: trashCheck
     command: ["sh", "-c", "[ -n \"$(ls -A \"$HOME/.local/share/Trash/files\" 2>/dev/null)\" ]"]
-    onExited: function(code) { window.trashFull = code === 0 }
+    onExited: function(code) { window.fallbackTrash = code === 0 }
   }
 
   // Whether Downloads holds anything (hidden files aside), for its icon.
-  property bool downloadsFull: false
-
   Process {
     id: downloadsCheck
     command: ["sh", "-c", "[ -n \"$(ls \"$HOME/Downloads\" 2>/dev/null)\" ]"]
-    onExited: function(code) { window.downloadsFull = code === 0 }
+    onExited: function(code) { window.fallbackDownloads = code === 0 }
   }
 
 
   Timer {
     interval: 5000
     repeat: true
-    running: window.shown
+    running: window.contentShown && !window.useHelper
     triggeredOnStart: true
     onTriggered: {
       trashCheck.running = true
@@ -1354,8 +1355,22 @@ PanelWindow {
     window.stackSlot = slot
     window.stackCollect = []
     window.stackTotal = -1
-    stackList.running = true
     window.stackOpen = true
+    if (useHelper) dock.files.requestList()
+    else stackList.running = true
+  }
+
+  onUseHelperChanged: {
+    if (!useHelper && stackOpen && stackTotal < 0) stackList.running = true
+  }
+
+  Connections {
+    target: window.dock ? window.dock.files : null
+    function onListed(total, names) {
+      if (!window.stackOpen) return
+      window.stackTotal = total
+      window.stackFiles = names
+    }
   }
 
   Process {
@@ -1366,7 +1381,7 @@ PanelWindow {
     command: ["sh", "-c", "cd \"$HOME/Downloads\" 2>/dev/null && ls | wc -l && ls -t -p | head -n 10"]
     stdout: SplitParser {
       onRead: function(line) {
-        // Names are shown as plain text and only ever passed quoted to xdg-open.
+        // Names are shown as plain text and passed to xdg-open as one argument.
         if (window.stackTotal < 0) window.stackTotal = parseInt(line, 10) || 0
         else if (line.length > 0 && line.length < 512) window.stackCollect.push(line)
       }
@@ -1400,7 +1415,7 @@ PanelWindow {
 
   function openDownload(name) {
     window.stackOpen = false
-    Util.execDetached("xdg-open " + Util.shellQuote(window.downloadsDir + "/" + name.replace(/\/$/, "")))
+    Quickshell.execDetached(["xdg-open", window.downloadsDir + "/" + name.replace(/\/$/, "")])
   }
 
   // The Downloads fan, like macOS: files rise in a column above the icon,
@@ -1516,7 +1531,8 @@ PanelWindow {
           anchors.centerIn: parent
           width: Math.min(implicitWidth, stack.labelRoom - Style.space(18))
           textFormat: Text.PlainText
-          text: fanRow.label
+          maximumLineCount: 1
+          text: fanRow.label.replace(/[\r\n\u2028\u2029]/g, " ")
           elide: Text.ElideMiddle
           color: "#ffffff"
           font.family: "Inter"

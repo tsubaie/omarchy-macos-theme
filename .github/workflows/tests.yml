@@ -42,7 +42,8 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             studio/target
-          key: cargo-${{ steps.versions.outputs.key }}-${{ hashFiles('studio/Cargo.lock') }}
+            dock-helper/target
+          key: cargo-${{ steps.versions.outputs.key }}-${{ hashFiles('studio/Cargo.lock', 'dock-helper/Cargo.toml') }}
           restore-keys: cargo-${{ steps.versions.outputs.key }}-
       - name: Run the tests
         run: tests/run.sh
