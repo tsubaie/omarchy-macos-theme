@@ -5,7 +5,7 @@
 # or Studio, and after `omarchy-update`.
 #
 #   tests/run.sh           all of it
-#   tests/run.sh --quick   without building Studio (the node tests only)
+#   tests/run.sh --quick   without building Rust programs (the node tests only)
 #
 # The running shell has a check of its own: ./install.sh --doctor
 set -uo pipefail
@@ -25,6 +25,8 @@ for test in tests/*.test.js studio/tests/*.test.js; do
 done
 
 if [[ ${1:-} != --quick ]]; then
+  step "dock-helper: cargo test" bash -c 'cd dock-helper && cargo test -q'
+  step "dock-helper: clippy" bash -c 'cd dock-helper && cargo clippy -q --all-targets -- -D warnings'
   export QMAKE=${QMAKE:-qmake6}
   step "studio: cargo test" bash -c 'cd studio && cargo test -q'
   step "studio: clippy" bash -c 'cd studio && cargo clippy -q --all-targets -- -D warnings'

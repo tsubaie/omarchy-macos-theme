@@ -597,6 +597,17 @@ Item {
     for (var i = 0; i < windows.length; i++) windows[i].endExternalDrag()
   }
 
+  readonly property alias files: dockFiles
+  DockFiles {
+    id: dockFiles
+    active: {
+      var windows = docks.instances
+      for (var i = 0; i < windows.length; i++)
+        if (windows[i].contentShown) return true
+      return false
+    }
+  }
+
   Variants {
     id: docks
     model: Quickshell.screens

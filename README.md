@@ -131,6 +131,8 @@ Omarchy's dock, which appears on floating workspaces, reworked to behave like th
 
 - **Downloads**: two sheets of paper peek out of the folder when it has files in it. Click to fan your newest downloads up in a column, with "Open in Files" at the top. Right-click for Display as Folder or Stack, and Open "Downloads". Hidden files stay out.
 
+  With Cargo installed, `./install.sh --add dock` builds `dock-helper` in release mode and links it as `~/.local/bin/omarchy-macos-dock-helper`. It watches Downloads and Trash with inotify, pauses scans while hidden and handles filenames containing line breaks. If the build fails or the helper exits, the dock uses the original shell listing and five-second checks while visible. Run `./install.sh --doctor` to check which is running.
+
   <img src="docs/screenshots/downloads-fan.png" alt="Downloads fan" width="420"> <img src="docs/screenshots/downloads-menu.png" alt="Downloads menu" width="420">
 
 - **Trash**: shows paper when it has files. Right-click to Open or Empty Trash (it asks first).
@@ -271,7 +273,7 @@ Each run takes a snapshot first (see [Backups](#backups)). A removed theme folde
 - **Replaced Omarchy parts** (dock, on-screen display, menu) are copies, so they don't get Omarchy's updates to those parts. Re-run `./install.sh` after a big Omarchy update; `--wide-menu` re-copies the menu from your installed Omarchy version.
 - **Performance**: blur and see-through windows cost a little GPU time. The workspace switcher captures windows live only while it is open.
 - **No sudo** is needed, and nothing outside your home folder is touched.
-- **Downloads**: `--icons` fetches one pinned commit of MacTahoe from GitHub (about 100 MB; about 220 MB once installed). Nothing else is downloaded.
+- **Downloads**: `--icons` fetches one pinned commit of MacTahoe from GitHub (about 100 MB; about 220 MB once installed). With Cargo installed, adding the dock can also download Rust crates.
 
 ## Uninstall
 
