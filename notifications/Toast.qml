@@ -35,7 +35,16 @@ Item {
   property bool hovered: false
   property bool selected: false              // the keyboard's card
   property double now: Date.now()
-  property real cardWidth: Style.space(380)
+  // Omarchy 4.6 sizes cards itself: it sets baseWidth and maxWidth, reads
+  // targetWidth, and hands the width to draw back as drawnWidth. macOS cards
+  // keep one width, so targetWidth is baseWidth within the limits. Omarchy
+  // before 4.6 set cardWidth instead, which still wins when given.
+  property real cardWidth: 0
+  property real baseWidth: Style.space(380)
+  property real minWidth: Style.space(160)
+  property real maxWidth: Style.space(560)
+  readonly property real targetWidth: Math.max(minWidth, Math.min(maxWidth, cardWidth > 0 ? cardWidth : baseWidth))
+  property real drawnWidth: targetWidth
   property var actions: []                   // what the sender put on the wire
 
   // The pointer in the deck's coordinates: the deck owns hover, so cards and
@@ -182,7 +191,7 @@ Item {
     }
   }
 
-  width: cardWidth
+  width: drawnWidth > 0 ? drawnWidth : targetWidth
   height: body.height
 
   LayoutMirroring.enabled: Commons.I18n.rightToLeft

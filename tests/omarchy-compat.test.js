@@ -65,8 +65,13 @@ try {
     const declared = new Set([...ours.matchAll(/^\s*(?:required |readonly )*property \S+ (\w+)/gm)].map((m) => m[1]))
     const signals = new Set([...ours.matchAll(/^\s*signal (\w+)/gm)].map((m) => m[1]))
     const used = new Set()
-    for (const block of service.matchAll(/Toast \{([\s\S]*?)\n\s*\}/g))
-      for (const name of block[1].matchAll(/^\s*([a-zA-Z]+)\s*:/gm)) used.add(name[1])
+    // Only the Toast's own lines: those at its first line's indent, so the
+    // properties of an object inside it (a Connections' target) aren't counted.
+    for (const block of service.matchAll(/Toast \{([\s\S]*?)\n\s*\}/g)) {
+      const indent = (block[1].match(/\n( *)\S/) || [, ""])[1]
+      for (const name of block[1].matchAll(/^( *)([a-zA-Z]+)\s*:/gm))
+        if (name[1] === indent) used.add(name[2])
+    }
     assert.ok(used.size > 0, "Omarchy's notifications no longer make a Toast the way this test reads it")
     // A handler is for a signal of ours, or for one of our properties changing (onXChanged).
     const lower = (s) => s[0].toLowerCase() + s.slice(1)
